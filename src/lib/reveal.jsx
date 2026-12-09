@@ -4,6 +4,9 @@ import { useEffect, useRef } from "react";
 // Elements are only hidden when <html> carries the "motion-ok" class (set in
 // main.jsx when the user has not requested reduced motion), so content is
 // always visible without JS or with reduced motion.
+// The "shown" flag is a separate attribute (data-revealed), not a class: React
+// rewrites className whenever a component's classes change (e.g. an accordion
+// row opening), which would wipe a class added here and hide the element again.
 let observer = null;
 
 function getObserver() {
@@ -12,7 +15,7 @@ function getObserver() {
     (entries) => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
-          entry.target.classList.add("is-revealed");
+          entry.target.setAttribute("data-revealed", "");
           observer.unobserve(entry.target);
         }
       }
@@ -29,7 +32,7 @@ export function useReveal() {
     if (!el) return undefined;
     const io = getObserver();
     if (!io) {
-      el.classList.add("is-revealed");
+      el.setAttribute("data-revealed", "");
       return undefined;
     }
     io.observe(el);

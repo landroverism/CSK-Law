@@ -326,7 +326,7 @@ main:focus {
     transform 0.9s var(--ease) var(--reveal-delay, 0ms);
 }
 
-.motion-ok [data-reveal].is-revealed {
+.motion-ok [data-reveal][data-revealed] {
   opacity: 1;
   transform: none;
 }
