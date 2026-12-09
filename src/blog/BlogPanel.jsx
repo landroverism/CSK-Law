@@ -1,31 +1,124 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { useMutation, useQuery } from "convex/react";
-import {
-  Alert,
-  Box,
-  Button,
-  Checkbox,
-  Container,
-  Divider,
-  FormControlLabel,
-  List,
-  ListItemButton,
-  ListItemText,
-  Paper,
-  Snackbar,
-  Stack,
-  TextField,
-  Typography,
-} from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
+import {
+  PiArrowLeft,
+  PiArrowUpRight,
+  PiCircleNotch,
+  PiEye,
+  PiFileArrowUp,
+  PiMagnifyingGlass,
+  PiPencilSimple,
+  PiPlus,
+  PiSignOut,
+  PiTrash,
+  PiX,
+} from "react-icons/pi";
 import { api } from "../../convex/_generated/api";
 import { slugify } from "./blogStorage";
 import { useBlogAdmin } from "./useBlogAdmin";
+import { formatDate, readingTime } from "./blogFormat";
+import ArticleBlocks from "./ArticleBlocks";
+import { BrandMark } from "../components/SiteHeader";
 
-const NAVY = "#0B1B2E";
-const GOLD = "#C8A96E";
-const IVORY = "#FAFAF7";
+const FIELDS = ["title", "slug", "excerpt", "body", "published"];
 
+function AdminHead() {
+  return (
+    <Helmet>
+      <title>Blog workspace | Kipkemoi Advocates</title>
+      <meta name="robots" content="noindex, nofollow" />
+    </Helmet>
+  );
+}
+
+/* ── Toast ─────────────────────────────────────────────────────────────── */
+function useToast() {
+  const [toast, setToast] = useState("");
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = window.setTimeout(() => setToast(""), 6000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+  const node = (
+    <div className="toast-region" role="status" aria-live="polite">
+      {toast ? (
+        <div className="toast">
+          <span>{toast}</span>
+          <button type="button" className="toast__close" onClick={() => setToast("")}>
+            <PiX aria-hidden="true" />
+            <span className="sr-only">Dismiss</span>
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+  return [node, setToast];
+}
+
+/* ── Confirm dialog (promise based) ───────────────────────────────────── */
+function useConfirm() {
+  const [req, setReq] = useState(null);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (req && !d.open) {
+      d.showModal();
+      d.querySelector("[data-confirm-cancel]")?.focus();
+    }
+    if (!req && d.open) d.close();
+  }, [req]);
+
+  const confirm = useCallback(
+    (opts) => new Promise((resolve) => setReq({ ...opts, resolve })),
+    []
+  );
+
+  const finish = (value) => {
+    req?.resolve(value);
+    setReq(null);
+  };
+
+  const node = (
+    <dialog
+      ref={ref}
+      className="confirm-dialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-desc"
+      onCancel={(e) => {
+        e.preventDefault();
+        finish(false);
+      }}
+    >
+      {req ? (
+        <>
+          <h2 id="confirm-title" className="confirm-dialog__title">
+            {req.title}
+          </h2>
+          <p id="confirm-desc">{req.message}</p>
+          <div className="confirm-dialog__actions">
+            <button type="button" className="abtn abtn--ghost" onClick={() => finish(false)} data-confirm-cancel>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={`abtn ${req.danger ? "abtn--danger" : "abtn--primary"}`}
+              onClick={() => finish(true)}
+            >
+              {req.confirmLabel || "Confirm"}
+            </button>
+          </div>
+        </>
+      ) : null}
+    </dialog>
+  );
+  return [node, confirm];
+}
+
+/* ── Login ─────────────────────────────────────────────────────────────── */
 function AdminLogin({ onLogin }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -48,40 +141,66 @@ function AdminLogin({ onLogin }) {
   };
 
   return (
-    <Box sx={{ bgcolor: IVORY, minHeight: "100vh", pt: { xs: 14, md: 16 }, pb: 8 }}>
-      <Container maxWidth="sm">
-        <Paper elevation={0} sx={{ p: 4, border: "1px solid rgba(11,27,46,0.1)", borderRadius: 2 }}>
-          <Typography sx={{ fontWeight: 800, fontSize: "1.5rem", color: NAVY, mb: 1 }}>
-            Blog admin
-          </Typography>
-          <Typography sx={{ color: "rgba(11,27,46,0.6)", mb: 3, lineHeight: 1.7 }}>
-            Sign in to write and publish articles. Posts go live instantly for all visitors.
-          </Typography>
-          <Box component="form" onSubmit={submit}>
-            <TextField
-              label="Admin password"
-              type="password"
-              fullWidth
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              sx={{ mb: 2 }}
-            />
-            {error ? (
-              <Typography sx={{ color: "error.main", fontSize: "0.85rem", mb: 2 }}>{error}</Typography>
-            ) : null}
-            <Button type="submit" variant="contained" fullWidth disabled={checking} sx={{ bgcolor: NAVY, fontWeight: 700 }}>
-              {checking ? "Signing in…" : "Sign in"}
-            </Button>
-          </Box>
-          <Button component={RouterLink} to="/" sx={{ mt: 2, color: GOLD }}>
-            Back to site
-          </Button>
-        </Paper>
-      </Container>
-    </Box>
+    <main className="admin-login">
+      <AdminHead />
+      <div className="admin-login__card">
+        <RouterLink to="/" className="admin-login__brand" aria-label="Kipkemoi Advocates — home">
+          <BrandMark compact />
+        </RouterLink>
+        <h1 className="admin-login__title display">Blog admin</h1>
+        <p className="admin-login__lead">
+          Sign in to write and publish articles. Posts go live instantly for all visitors.
+        </p>
+        <form onSubmit={submit} className="admin-login__form" noValidate>
+          {/* Lets password managers associate the saved secret with this form. */}
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value="blog-admin"
+            readOnly
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+          <label htmlFor="admin-password" className="alabel">
+            Admin password
+          </label>
+          <input
+            id="admin-password"
+            type="password"
+            className="ainput"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={!!error}
+            aria-describedby={error ? "admin-login-error" : undefined}
+            autoFocus
+          />
+          {error ? (
+            <p className="admin-login__error" id="admin-login-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" className="abtn abtn--primary abtn--block" disabled={checking || !password}>
+            {checking ? (
+              <>
+                <PiCircleNotch className="spin" aria-hidden="true" /> Signing in…
+              </>
+            ) : (
+              "Sign in"
+            )}
+          </button>
+        </form>
+        <RouterLink to="/" className="admin-login__back">
+          <PiArrowLeft aria-hidden="true" /> Back to site
+        </RouterLink>
+      </div>
+    </main>
   );
 }
 
+/* ── Workspace ─────────────────────────────────────────────────────────── */
 export default function BlogPanel() {
   const { adminSecret, setAdminSecret, clearAdminSecret, isLoggedIn } = useBlogAdmin();
   const posts = useQuery(api.posts.listAll, isLoggedIn ? { adminSecret } : "skip");
@@ -94,14 +213,15 @@ export default function BlogPanel() {
 
   const [selectedId, setSelectedId] = useState(null);
   const [draft, setDraft] = useState(null);
-  const [toast, setToast] = useState("");
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [mode, setMode] = useState("edit");
   const fileImportRef = useRef(null);
+  const [toastNode, setToast] = useToast();
+  const [confirmNode, confirm] = useConfirm();
 
-  const selected = useMemo(
-    () => posts?.find((p) => p.id === selectedId) ?? null,
-    [posts, selectedId]
-  );
+  const selected = useMemo(() => posts?.find((p) => p.id === selectedId) ?? null, [posts, selectedId]);
 
   useEffect(() => {
     if (!selected) {
@@ -127,23 +247,71 @@ export default function BlogPanel() {
     setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
   }, []);
 
+  const dirty = !!(selected && draft && FIELDS.some((k) => (draft[k] ?? "") !== (selected[k] ?? "")));
+
+  // Warn before leaving the page with unsaved edits.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  const filtered = useMemo(() => {
+    if (!posts) return [];
+    const q = query.trim().toLowerCase();
+    return posts.filter((p) => {
+      if (filter === "published" && !p.published) return false;
+      if (filter === "drafts" && p.published) return false;
+      if (!q) return true;
+      return `${p.title} ${p.slug} ${p.excerpt}`.toLowerCase().includes(q);
+    });
+  }, [posts, query, filter]);
+
   if (!isLoggedIn) {
     return <AdminLogin onLogin={setAdminSecret} />;
   }
 
   if (posts === undefined) {
     return (
-      <Box sx={{ bgcolor: IVORY, minHeight: "100vh", pt: 20, textAlign: "center" }}>
-        <Typography sx={{ color: "rgba(11,27,46,0.5)" }}>Loading workspace…</Typography>
-      </Box>
+      <main className="workspace workspace--loading" aria-busy="true">
+        <AdminHead />
+        <p role="status">
+          <PiCircleNotch className="spin" aria-hidden="true" /> Loading workspace…
+        </p>
+      </main>
     );
   }
 
+  const confirmDiscard = async () => {
+    if (!dirty) return true;
+    return confirm({
+      title: "Discard unsaved changes?",
+      message: "You have edits that have not been saved. They will be lost if you continue.",
+      confirmLabel: "Discard changes",
+      danger: true,
+    });
+  };
+
+  const selectPost = async (id) => {
+    if (id === selectedId) return;
+    if (!(await confirmDiscard())) return;
+    setSelectedId(id);
+    setMode("edit");
+  };
+
   const addPost = async () => {
+    if (!(await confirmDiscard())) return;
     setBusy(true);
     try {
       const id = await createPost({ adminSecret });
       setSelectedId(id);
+      setMode("edit");
+      setFilter("all");
+      setQuery("");
       setToast("New article created.");
     } catch (err) {
       setToast(err?.message || "Could not create article.");
@@ -213,7 +381,13 @@ export default function BlogPanel() {
 
   const removeSelected = async () => {
     if (!selectedId) return;
-    if (!window.confirm("Delete this article permanently?")) return;
+    const ok = await confirm({
+      title: "Delete this article permanently?",
+      message: `“${draft?.title?.trim() || "Untitled"}” will be removed from the workspace and the public blog. This cannot be undone.`,
+      confirmLabel: "Delete article",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await removePost({ adminSecret, id: selectedId });
@@ -227,6 +401,11 @@ export default function BlogPanel() {
     }
   };
 
+  const signOut = async () => {
+    if (!(await confirmDiscard())) return;
+    clearAdminSecret();
+  };
+
   const onImportFile = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -236,7 +415,7 @@ export default function BlogPanel() {
       const data = JSON.parse(text);
       const rawPosts = data.posts || data;
       if (!Array.isArray(rawPosts)) {
-        window.alert("Invalid file: expected { posts: [...] }");
+        setToast("Invalid file: expected { posts: [...] }");
         return;
       }
       const normalized = rawPosts.map((p) => ({
@@ -251,163 +430,273 @@ export default function BlogPanel() {
       const result = await importFromJson({ adminSecret, posts: normalized });
       setToast(`Imported ${result.imported} article(s).`);
     } catch {
-      window.alert("Could not read JSON.");
+      setToast("Could not read JSON.");
     }
   };
 
+  const counts = {
+    all: posts.length,
+    published: posts.filter((p) => p.published).length,
+    drafts: posts.filter((p) => !p.published).length,
+  };
+
   return (
-    <Box sx={{ bgcolor: IVORY, minHeight: "100vh", pt: { xs: 14, md: 16 }, pb: { xs: 6, md: 10 } }}>
-      <Container maxWidth="lg">
-        <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={2} mb={3}>
-          <Box>
-            <Typography sx={{ fontWeight: 800, fontSize: { xs: "1.5rem", md: "1.85rem" }, color: NAVY }}>
-              Blog workspace
-            </Typography>
-            <Typography sx={{ color: "rgba(11,27,46,0.55)", fontSize: "0.85rem", mt: 0.5 }}>
-              Write here, then{" "}
-              <Box component="span" sx={{ fontWeight: 600 }}>
-                Publish to blog
-              </Box>
-              . View on the public{" "}
-              <Box component={RouterLink} to="/blog" sx={{ color: GOLD, fontWeight: 600 }}>
-                Blog
-              </Box>{" "}
-              page.
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1}>
-            <Button component={RouterLink} to="/#team" variant="outlined" sx={{ borderColor: NAVY, color: NAVY, flexShrink: 0 }}>
-              Back to site
-            </Button>
-            <Button variant="text" onClick={clearAdminSecret} sx={{ color: "rgba(11,27,46,0.55)" }}>
-              Sign out
-            </Button>
-          </Stack>
-        </Stack>
+    <div className="workspace">
+      <AdminHead />
+      <header className="workspace__bar">
+        <RouterLink to="/" className="workspace__brand" aria-label="Kipkemoi Advocates — home">
+          <BrandMark compact />
+        </RouterLink>
+        <span className="workspace__name">Blog workspace</span>
+        <nav className="workspace__nav" aria-label="Workspace">
+          <RouterLink to="/blog" className="abtn abtn--ghost abtn--sm" target="_blank">
+            View blog <PiArrowUpRight aria-hidden="true" />
+          </RouterLink>
+          <RouterLink to="/" className="abtn abtn--ghost abtn--sm">
+            Back to site
+          </RouterLink>
+          <button type="button" className="abtn abtn--ghost abtn--sm" onClick={signOut}>
+            <PiSignOut aria-hidden="true" /> Sign out
+          </button>
+        </nav>
+      </header>
 
-        <Alert severity="success" sx={{ mb: 3, borderRadius: 2 }}>
-          <strong>Convex connected.</strong> Publishing updates the live site instantly — no manual file upload needed.
-        </Alert>
-
-        <Stack direction={{ xs: "column", md: "row" }} spacing={3} alignItems="stretch">
-          <Paper elevation={0} sx={{ width: { md: 280 }, flexShrink: 0, border: "1px solid rgba(11,27,46,0.1)", borderRadius: 2 }}>
-            <Box sx={{ p: 2, borderBottom: "1px solid rgba(11,27,46,0.08)" }}>
-              <Button fullWidth variant="contained" onClick={addPost} disabled={busy} sx={{ bgcolor: NAVY, fontWeight: 700, mb: 1 }}>
-                New article
-              </Button>
-              <Typography sx={{ fontSize: "0.7rem", color: "rgba(11,27,46,0.45)", textAlign: "center" }}>
-                {posts.length} article{posts.length === 1 ? "" : "s"}
-              </Typography>
-            </Box>
-            <List dense sx={{ py: 0, maxHeight: { xs: 220, md: "calc(100vh - 280px)" }, overflow: "auto" }}>
-              {posts.map((p) => (
-                <ListItemButton key={p.id} selected={p.id === selectedId} onClick={() => setSelectedId(p.id)}>
-                  <ListItemText
-                    primary={p.title?.trim() || "Untitled"}
-                    secondary={p.published ? "Published" : "Draft"}
-                    primaryTypographyProps={{ sx: { fontWeight: 600, fontSize: "0.88rem", color: NAVY } }}
-                    secondaryTypographyProps={{ sx: { fontSize: "0.68rem" } }}
-                  />
-                </ListItemButton>
+      <main className="workspace__main">
+        <aside className="ws-side" aria-label="Articles">
+          <div className="ws-side__top">
+            <button type="button" className="abtn abtn--primary abtn--block" onClick={addPost} disabled={busy}>
+              <PiPlus aria-hidden="true" /> New article
+            </button>
+            <label className="ws-search">
+              <PiMagnifyingGlass aria-hidden="true" />
+              <span className="sr-only">Search articles</span>
+              <input
+                type="search"
+                className="ainput ainput--search"
+                placeholder="Search articles"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <div className="seg" role="group" aria-label="Filter by status">
+              {[
+                ["all", "All"],
+                ["published", "Published"],
+                ["drafts", "Drafts"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`seg__btn${filter === key ? " is-active" : ""}`}
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                >
+                  {label} <span className="seg__count">{counts[key]}</span>
+                </button>
               ))}
-              {posts.length === 0 && (
-                <Typography sx={{ p: 2, color: "rgba(11,27,46,0.45)", fontSize: "0.85rem" }}>No articles yet.</Typography>
-              )}
-            </List>
-          </Paper>
+            </div>
+          </div>
 
-          <Paper elevation={0} sx={{ flex: 1, border: "1px solid rgba(11,27,46,0.1)", borderRadius: 2, p: { xs: 2, md: 3 } }}>
-            {!selected && (
-              <Typography sx={{ color: "rgba(11,27,46,0.55)" }}>Select an article or create a new one.</Typography>
-            )}
-            {selected && draft && (
-              <Stack spacing={2.5}>
-                <TextField
-                  label="Title"
-                  fullWidth
-                  value={draft.title}
-                  onChange={(e) => updateDraft({ title: e.target.value })}
-                  onBlur={() => {
-                    if (!draft.slug?.trim() && draft.title?.trim()) {
-                      updateDraft({ slug: slugify(draft.title) });
-                    }
-                  }}
-                />
-                <TextField
-                  label="URL slug"
-                  fullWidth
-                  helperText="Used in the address: /blog/your-slug"
-                  value={draft.slug}
-                  onChange={(e) => updateDraft({ slug: e.target.value })}
-                />
-                <TextField
-                  label="Excerpt"
-                  fullWidth
-                  multiline
-                  minRows={2}
-                  value={draft.excerpt}
-                  onChange={(e) => updateDraft({ excerpt: e.target.value })}
-                  helperText="Shown in Google search results and on the blog list."
-                />
-                <TextField
-                  label="Body"
-                  fullWidth
-                  multiline
-                  minRows={12}
-                  value={draft.body}
-                  onChange={(e) => updateDraft({ body: e.target.value })}
-                  placeholder="Plain text or paragraphs. Line breaks are preserved."
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
+          <ul className="ws-list">
+            {filtered.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className={`ws-item${p.id === selectedId ? " is-selected" : ""}`}
+                  aria-current={p.id === selectedId ? "true" : undefined}
+                  onClick={() => selectPost(p.id)}
+                >
+                  <span className="ws-item__title">{p.title?.trim() || "Untitled"}</span>
+                  <span className="ws-item__meta">
+                    <span className={`status status--${p.published ? "pub" : "draft"}`}>
+                      {p.published ? "Published" : "Draft"}
+                    </span>
+                    <span>{formatDate(p.updatedAt)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {posts.length === 0 ? <li className="ws-list__empty">No articles yet.</li> : null}
+            {posts.length > 0 && filtered.length === 0 ? (
+              <li className="ws-list__empty">No articles match your search.</li>
+            ) : null}
+          </ul>
+
+          <div className="ws-import">
+            <p className="ws-import__title">Import legacy posts</p>
+            <p className="ws-import__text">
+              Import a previous <strong>blog-data.json</strong> or workspace backup to move old articles into Convex.
+            </p>
+            <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => fileImportRef.current?.click()}>
+              <PiFileArrowUp aria-hidden="true" /> Import JSON
+            </button>
+            <input ref={fileImportRef} type="file" accept="application/json,.json" hidden onChange={onImportFile} />
+          </div>
+        </aside>
+
+        <section className="ws-editor" aria-label="Editor">
+          {!selected || !draft ? (
+            <div className="ws-editor__empty">
+              <p>Select an article or create a new one.</p>
+            </div>
+          ) : (
+            <>
+              <div className="ws-toolbar">
+                <div className="ws-toolbar__status">
+                  <span className={`status status--${selected.published ? "pub" : "draft"}`}>
+                    {selected.published ? "Published" : "Draft"}
+                  </span>
+                  <span className={`save-state${dirty ? " is-dirty" : ""}`} aria-live="polite">
+                    {busy ? "Working…" : dirty ? "Unsaved changes" : `Saved · ${formatDate(selected.updatedAt)}`}
+                  </span>
+                </div>
+                <div className="seg" role="tablist" aria-label="Editor mode">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "edit"}
+                    className={`seg__btn${mode === "edit" ? " is-active" : ""}`}
+                    onClick={() => setMode("edit")}
+                  >
+                    <PiPencilSimple aria-hidden="true" /> Write
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "preview"}
+                    className={`seg__btn${mode === "preview" ? " is-active" : ""}`}
+                    onClick={() => setMode("preview")}
+                  >
+                    <PiEye aria-hidden="true" /> Preview
+                  </button>
+                </div>
+              </div>
+
+              {mode === "edit" ? (
+                <div className="ws-form">
+                  <div className="afield">
+                    <label className="alabel" htmlFor="ws-title">
+                      Title
+                    </label>
+                    <input
+                      id="ws-title"
+                      className="ainput ainput--title"
+                      value={draft.title}
+                      onChange={(e) => updateDraft({ title: e.target.value })}
+                      onBlur={() => {
+                        if (!draft.slug?.trim() && draft.title?.trim()) {
+                          updateDraft({ slug: slugify(draft.title) });
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="afield">
+                    <label className="alabel" htmlFor="ws-slug">
+                      URL slug
+                    </label>
+                    <div className="ainput-prefix">
+                      <span aria-hidden="true">/blog/</span>
+                      <input
+                        id="ws-slug"
+                        className="ainput"
+                        value={draft.slug}
+                        onChange={(e) => updateDraft({ slug: e.target.value })}
+                        aria-describedby="ws-slug-help"
+                      />
+                    </div>
+                    <p className="ahelp" id="ws-slug-help">
+                      Used in the address: /blog/your-slug
+                    </p>
+                  </div>
+                  <div className="afield">
+                    <label className="alabel" htmlFor="ws-excerpt">
+                      Excerpt
+                    </label>
+                    <textarea
+                      id="ws-excerpt"
+                      className="ainput"
+                      rows={3}
+                      value={draft.excerpt}
+                      onChange={(e) => updateDraft({ excerpt: e.target.value })}
+                      aria-describedby="ws-excerpt-help"
+                    />
+                    <p className="ahelp" id="ws-excerpt-help">
+                      Shown in Google search results and on the blog list. {draft.excerpt.length} characters
+                      {draft.excerpt.length > 160 ? " — search engines usually show about 155–160." : "."}
+                    </p>
+                  </div>
+                  <div className="afield">
+                    <label className="alabel" htmlFor="ws-body">
+                      Body
+                    </label>
+                    <textarea
+                      id="ws-body"
+                      className="ainput ainput--body"
+                      rows={16}
+                      value={draft.body}
+                      onChange={(e) => updateDraft({ body: e.target.value })}
+                      placeholder="Plain text or paragraphs. Line breaks are preserved."
+                      aria-describedby="ws-body-help"
+                    />
+                    <p className="ahelp" id="ws-body-help">
+                      Each new line starts a new paragraph. ≈ {readingTime(draft.excerpt, draft.body)} min read.
+                    </p>
+                  </div>
+                  <label className="acheck">
+                    <input
+                      type="checkbox"
                       checked={!!draft.published}
                       onChange={(e) => updateDraft({ published: e.target.checked })}
-                      sx={{ color: GOLD, "&.Mui-checked": { color: GOLD } }}
                     />
-                  }
-                  label="Published (shown on public blog)"
-                />
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} flexWrap="wrap" useFlexGap>
-                  <Button variant="contained" onClick={publishCurrent} disabled={busy} sx={{ bgcolor: GOLD, color: NAVY, fontWeight: 700 }}>
-                    Publish to blog
-                  </Button>
-                  <Button variant="outlined" onClick={saveCurrent} disabled={busy} sx={{ borderColor: NAVY, color: NAVY }}>
-                    Save draft
-                  </Button>
-                  {draft.published && (
-                    <Button variant="outlined" color="warning" onClick={unpublishCurrent} disabled={busy}>
-                      Unpublish
-                    </Button>
-                  )}
-                  <Button color="error" variant="outlined" onClick={removeSelected} disabled={busy}>
-                    Delete
-                  </Button>
-                </Stack>
-              </Stack>
-            )}
+                    <span>Published (shown on public blog)</span>
+                  </label>
+                </div>
+              ) : (
+                <div className="ws-preview" role="tabpanel" aria-label="Preview">
+                  <p className="micro">
+                    Preview · {formatDate(selected.updatedAt)} · {readingTime(draft.excerpt, draft.body)} min read
+                  </p>
+                  <h1 className="display ws-preview__title">{draft.title || "Untitled"}</h1>
+                  {draft.excerpt ? <p className="ws-preview__lead">{draft.excerpt}</p> : null}
+                  <div className="prose">
+                    <ArticleBlocks body={draft.body} />
+                    {!draft.body.trim() ? <p className="ahelp">No body text yet.</p> : null}
+                  </div>
+                </div>
+              )}
 
-            <Divider sx={{ my: 4 }} />
+              <div className="ws-actions">
+                <button type="button" className="abtn abtn--lime" onClick={publishCurrent} disabled={busy}>
+                  Publish to blog
+                </button>
+                <button type="button" className="abtn abtn--ghost" onClick={saveCurrent} disabled={busy}>
+                  Save draft
+                </button>
+                {draft.published && (
+                  <button type="button" className="abtn abtn--ghost" onClick={unpublishCurrent} disabled={busy}>
+                    Unpublish
+                  </button>
+                )}
+                {selected.published ? (
+                  <RouterLink
+                    to={`/blog/${encodeURIComponent(selected.slug)}`}
+                    target="_blank"
+                    className="abtn abtn--ghost"
+                  >
+                    View live <PiArrowUpRight aria-hidden="true" />
+                  </RouterLink>
+                ) : null}
+                <button type="button" className="abtn abtn--danger-ghost ws-actions__delete" onClick={removeSelected} disabled={busy}>
+                  <PiTrash aria-hidden="true" /> Delete
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      </main>
 
-            <Typography sx={{ fontWeight: 700, color: NAVY, mb: 1.5 }}>Import legacy posts</Typography>
-            <Typography sx={{ color: "rgba(11,27,46,0.65)", fontSize: "0.88rem", lineHeight: 1.75, mb: 2 }}>
-              Import a previous <strong>blog-data.json</strong> or workspace backup to move old articles into Convex.
-            </Typography>
-            <Button variant="outlined" onClick={() => fileImportRef.current?.click()} sx={{ borderColor: NAVY, color: NAVY }}>
-              Import JSON
-            </Button>
-            <input ref={fileImportRef} type="file" accept="application/json,.json" hidden onChange={onImportFile} />
-          </Paper>
-        </Stack>
-      </Container>
-
-      <Snackbar
-        open={!!toast}
-        autoHideDuration={6000}
-        onClose={() => setToast("")}
-        message={toast}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      />
-    </Box>
+      {toastNode}
+      {confirmNode}
+    </div>
   );
 }
