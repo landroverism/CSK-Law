@@ -274,8 +274,22 @@
   color: var(--ink);
 }
 
+.prose h3 {
+  margin: 1.8em 0 0.5em;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 1.6vw, 1.35rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
 .prose h2 + p,
-.prose h2 + ul {
+.prose h2 + ul,
+.prose h2 + ol,
+.prose h3 + p,
+.prose h3 + ul,
+.prose h3 + ol {
   margin-top: 0;
 }
 
@@ -286,12 +300,12 @@
   padding-left: 0;
 }
 
-.prose li {
+.prose ul > li {
   position: relative;
   padding-left: 1.6em;
 }
 
-.prose li::before {
+.prose ul > li::before {
   content: "";
   position: absolute;
   left: 0.15em;
@@ -303,11 +317,103 @@
   background: var(--c-lime);
 }
 
-.prose ul + p {
+.prose ul + p,
+.prose ol + p {
   margin-top: 1.2em;
 }
 
-.article__body > p:first-child::first-letter {
+.prose ol {
+  display: grid;
+  gap: 0.5em;
+  margin: 1.2em 0;
+  padding-left: 1.6em;
+  list-style: decimal;
+}
+
+.prose ol > li {
+  padding-left: 0.35em;
+}
+
+.prose ol > li::marker {
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.prose li > p + p {
+  margin-top: 0.5em;
+}
+
+.prose li > ul,
+.prose li > ol {
+  margin: 0.5em 0 0;
+}
+
+.prose blockquote {
+  margin: 1.8em 0;
+  padding: 0.15em 0 0.15em 1.2em;
+  border-left: 3px solid var(--c-black);
+  font-family: var(--font-serif);
+  font-size: 1.3em;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.prose blockquote p + p {
+  margin-top: 0.8em;
+}
+
+.prose a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  transition: background-color 0.15s var(--ease);
+}
+
+.prose a:hover {
+  background: var(--c-lime);
+}
+
+.prose strong,
+.prose b {
+  font-weight: 600;
+}
+
+.prose mark {
+  padding: 0 0.12em;
+  border-radius: 2px;
+  background: #fff36b;
+  color: inherit;
+}
+
+.prose hr {
+  margin: 2.2em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.prose sub,
+.prose sup {
+  font-size: 0.72em;
+  line-height: 0;
+}
+
+.prose blockquote + p,
+.prose hr + p {
+  margin-top: 1.4em;
+}
+
+/* Bodies written in the formatting editor render through this wrapper; it
+   takes no space so the article rules above apply as if it were not there. */
+.rich-body {
+  display: contents;
+}
+
+.rich-body > p + p {
+  margin-top: 1.4em;
+}
+
+.article__body > p:first-child::first-letter,
+.article__body > .rich-body > p:first-child::first-letter {
   float: left;
   margin: 0.06em 0.12em 0 0;
   font-family: var(--font-display);

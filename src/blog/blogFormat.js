@@ -24,10 +24,57 @@ export function formatShortDate(ms) {
   }
 }
 
+/**
+ * Posts written in the formatting editor are stored as HTML; older posts are
+ * plain text. Both live in the same `body` string field.
+ */
+export function isHtmlBody(body) {
+  return /^\s*<(p|h[1-6]|ul|ol|blockquote|hr|div)[\s>/]/i.test(String(body || ""));
+}
+
+/** The readable words of a body, whichever format it is in. */
+export function bodyText(body) {
+  const s = String(body || "");
+  if (!isHtmlBody(s)) return s;
+  return s
+    .replace(/<(br|hr)\s*\/?>/gi, " ")
+    .replace(/<\/(p|h[1-6]|li|blockquote)>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&[a-z0-9#]+;/gi, "");
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Convert an older plain-text body to editor HTML, using the same paragraph,
+ * subheading and list rules the public blog uses, so it opens in the editor
+ * looking the way readers see it. HTML bodies are returned unchanged.
+ */
+export function toEditorHtml(body) {
+  const s = String(body || "");
+  if (!s.trim()) return "";
+  if (isHtmlBody(s)) return s;
+  return toBlocks(s)
+    .map((b) => {
+      if (b.type === "h") return `<h2>${escapeHtml(b.text)}</h2>`;
+      if (b.type === "ul") return `<ul>${b.items.map((i) => `<li><p>${escapeHtml(i)}</p></li>`).join("")}</ul>`;
+      return `<p>${escapeHtml(b.text)}</p>`;
+    })
+    .join("");
+}
+
 /** Estimated reading time in minutes (≈220 words per minute, minimum 1). */
 export function readingTime(...texts) {
   const words = texts
     .filter(Boolean)
+    .map(bodyText)
     .join(" ")
     .trim()
     .split(/\s+/)

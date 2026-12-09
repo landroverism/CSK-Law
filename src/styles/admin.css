@@ -506,7 +506,9 @@ textarea.ainput {
   border: 1px solid var(--c-black);
   border-radius: var(--radius-card);
   background: var(--c-white);
-  overflow: hidden;
+  /* clip, not hidden: hidden would stop the sticky ribbon and action bar
+     from following the page as it scrolls. */
+  overflow: clip;
 }
 
 .ws-editor__empty {
@@ -554,6 +556,7 @@ textarea.ainput {
 
 .ws-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   padding: clamp(1rem, 3vw, 2rem);
 }

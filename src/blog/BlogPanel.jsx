@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useMutation, useQuery } from "convex/react";
 import { Link as RouterLink } from "react-router-dom";
@@ -20,6 +20,9 @@ import { slugify } from "./blogStorage";
 import { useBlogAdmin } from "./useBlogAdmin";
 import { formatDate, readingTime } from "./blogFormat";
 import ArticleBlocks from "./ArticleBlocks";
+
+// The formatting editor is large, so it loads only when the workspace opens.
+const RichEditor = lazy(() => import("./RichEditor"));
 import { BrandMark } from "../components/SiteHeader";
 
 const FIELDS = ["title", "slug", "excerpt", "body", "published"];
@@ -584,7 +587,10 @@ export default function BlogPanel() {
                       value={draft.title}
                       onChange={(e) => updateDraft({ title: e.target.value })}
                       onBlur={() => {
-                        if (!draft.slug?.trim() && draft.title?.trim()) {
+                        // New articles get a placeholder address ("post", "post-2"…) from the
+                        // server; replace it with one built from the title.
+                        const placeholder = !draft.slug?.trim() || /^post(-\d+)?$/.test(draft.slug.trim());
+                        if (placeholder && draft.title?.trim()) {
                           updateDraft({ slug: slugify(draft.title) });
                         }
                       }}
@@ -626,20 +632,27 @@ export default function BlogPanel() {
                     </p>
                   </div>
                   <div className="afield">
-                    <label className="alabel" htmlFor="ws-body">
+                    <span className="alabel" id="ws-body-label">
                       Body
-                    </label>
-                    <textarea
-                      id="ws-body"
-                      className="ainput ainput--body"
-                      rows={16}
-                      value={draft.body}
-                      onChange={(e) => updateDraft({ body: e.target.value })}
-                      placeholder="Plain text or paragraphs. Line breaks are preserved."
-                      aria-describedby="ws-body-help"
-                    />
+                    </span>
+                    <Suspense
+                      fallback={
+                        <div className="wordpad wordpad--loading" role="status">
+                          <span className="sr-only">Loading editor…</span>
+                        </div>
+                      }
+                    >
+                      <RichEditor
+                        key={selected.id}
+                        value={draft.body}
+                        onChange={(body) => updateDraft({ body })}
+                        labelledBy="ws-body-label"
+                        describedBy="ws-body-help"
+                      />
+                    </Suspense>
                     <p className="ahelp" id="ws-body-help">
-                      Each new line starts a new paragraph. ≈ {readingTime(draft.excerpt, draft.body)} min read.
+                      Format with the toolbar or the usual shortcuts (Ctrl+B, Ctrl+I, Ctrl+U). Text pasted from
+                      Microsoft Word keeps its formatting. ≈ {readingTime(draft.excerpt, draft.body)} min read.
                     </p>
                   </div>
                   <label className="acheck">
