@@ -11,21 +11,127 @@
   overflow: hidden;
 }
 
+.hero {
+  /* Art width: capped by the viewport height so the arch never crowds the headline. */
+  --hero-art-w: min(100% - 2 * var(--gutter), 380px);
+}
+
 .hero__art {
   position: relative;
-  width: min(100%, 560px);
-  margin: 0 0 -4% auto;
-  padding-inline: var(--gutter);
-  color: var(--c-black);
+  width: var(--hero-art-w);
+  aspect-ratio: 5 / 6;
+  margin: 0 var(--gutter) 2.5rem auto;
 }
 
-.hero__svg {
+/* Soft lime glow behind the arch. */
+.hero__art::before {
+  content: "";
+  position: absolute;
+  inset: 6% -4% 24% 22%;
+  border-radius: 50%;
+  background: var(--c-lime);
+  filter: blur(70px);
+  opacity: 0.6;
+}
+
+.hero-frame {
+  position: absolute;
+  overflow: hidden;
+  background: #1a1612;
+}
+
+.hero-frame img {
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
 }
 
-.motion-ok .hero__svg {
-  animation: art-rise 1.8s var(--ease) 0.15s both;
+/* Arched window: 84% of the art's width, full height → a true semicircle top needs a 35% vertical radius. */
+.hero-frame--main {
+  inset: 0 0 0 16%;
+  border-radius: 50% 50% var(--radius-card) var(--radius-card) / 35% 35% var(--radius-card) var(--radius-card);
+  box-shadow: 0 50px 90px -45px rgba(40, 28, 16, 0.6);
+}
+
+.hero-frame--main img {
+  object-position: 55% 30%;
+}
+
+/* Hairline inner frame, like a mount on a print. */
+.hero-frame--main::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.hero-frame--sub {
+  left: 0;
+  bottom: 7%;
+  width: 36%;
+  aspect-ratio: 3 / 4;
+  border: 6px solid var(--c-beige);
+  border-radius: var(--radius-card);
+  box-shadow: 0 30px 60px -30px rgba(40, 28, 16, 0.55);
+}
+
+.hero-seal {
+  position: absolute;
+  z-index: 1;
+  top: 3%;
+  left: 2%;
+  display: grid;
+  place-items: center;
+  width: clamp(92px, 8.5vw, 124px);
+  aspect-ratio: 1;
+  border: 1px solid var(--c-black);
+  border-radius: 50%;
+  background: var(--c-white);
+}
+
+.hero-seal__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-display);
+  font-size: 8.4px;
+  font-weight: 500;
+  text-transform: uppercase;
+  fill: var(--c-black);
+}
+
+.hero-seal__icon {
+  width: 38%;
+  height: 38%;
+  padding: 6%;
+  border: 1px solid var(--c-black);
+  border-radius: 50%;
+  background: var(--c-lime);
+}
+
+.motion-ok .hero-frame {
+  animation: art-rise 1.6s var(--ease) both;
+}
+
+.motion-ok .hero-frame--sub {
+  animation-delay: 0.45s;
+}
+
+.motion-ok .hero-frame img {
+  animation:
+    photo-settle 2s var(--ease) both,
+    photo-drift 24s ease-in-out 2s infinite alternate;
+}
+
+.motion-ok .hero-seal {
+  animation: chip-in 0.9s var(--ease) 0.8s both;
+}
+
+.motion-ok .hero-seal__ring {
+  animation: seal-spin 32s linear infinite;
 }
 
 @keyframes art-rise {
@@ -34,6 +140,24 @@
   }
   to {
     clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes photo-settle {
+  from {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes photo-drift {
+  to {
+    transform: scale(1.07) translateY(-1.5%);
+  }
+}
+
+@keyframes seal-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -82,24 +206,28 @@
 }
 
 .hero-chip--a {
-  top: 6%;
-  left: var(--gutter);
+  top: 30%;
+  left: 0;
+}
+
+.hero-chip--b {
+  top: 46%;
+  right: 0;
+}
+
+.hero-chip--c {
+  bottom: 3%;
+  right: 10%;
 }
 
 @media (min-width: 900px) {
   .hero-chip--a {
-    left: -2%;
+    left: -6%;
   }
-}
 
-.hero-chip--b {
-  top: 33%;
-  right: 4%;
-}
-
-.hero-chip--c {
-  top: 58%;
-  left: 30%;
+  .hero-chip--b {
+    right: -7%;
+  }
 }
 
 .motion-ok .hero-chip {
@@ -142,6 +270,81 @@
   z-index: 2;
 }
 
+/* Dark photo panel behind the headline; two photos crossfade on a loop. */
+.hero__panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1.5rem, 3.2vw, 3rem);
+  border-radius: var(--radius-panel);
+  background: #15110d;
+  color: var(--ink-inv);
+}
+
+.hero__slides,
+.hero__slides::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+/* Scrim: keeps white type legible over the brightest part of either photo. */
+.hero__slides::after {
+  content: "";
+  z-index: 0;
+  background:
+    linear-gradient(to top, rgba(12, 9, 6, 0.9) 0%, rgba(12, 9, 6, 0.55) 55%, rgba(12, 9, 6, 0.35) 100%),
+    linear-gradient(to right, rgba(12, 9, 6, 0.55), transparent 70%);
+}
+
+.hero__slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 45%;
+}
+
+.hero__slide + .hero__slide {
+  opacity: 0;
+}
+
+/* 16s loop: each photo holds ~6.5s, then a 1.5s crossfade; the second runs half a cycle behind. */
+.motion-ok .hero__slide {
+  animation: hero-slide 16s ease-in-out infinite;
+}
+
+.motion-ok .hero__slide + .hero__slide {
+  animation-delay: -8s;
+}
+
+@keyframes hero-slide {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+  10%,
+  50% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.hero__panel .hero__eyebrow {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(6px);
+}
+
+.hero__panel .hero__lead {
+  color: var(--ink-inv-2);
+}
+
 .hero__eyebrow {
   display: inline-flex;
   align-items: center;
@@ -162,7 +365,7 @@
 }
 
 .hero__title {
-  font-size: clamp(2.65rem, 13.4vw, 7rem);
+  font-size: clamp(2.2rem, 11.5vw, 7rem);
   font-weight: 500;
   letter-spacing: -0.055em;
   line-height: 0.86;
@@ -245,39 +448,31 @@
 
 @media (min-width: 900px) {
   .hero {
-    min-height: min(100svh, 1060px);
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
+    --hero-art-w: min(44vw, 640px, (min(100svh, 1060px) - var(--header-h) - 10rem) * 5 / 6);
   }
 
   .hero__art {
     position: absolute;
-    top: calc(var(--header-h) + 0.5rem);
+    top: calc(var(--header-h) + 1.5rem);
     right: max(var(--gutter), calc((100vw - var(--maxw)) / 2 + var(--gutter)));
-    width: min(47vw, 680px);
     margin: 0;
-    padding: 0;
   }
 
-  .hero__content {
-    padding-top: clamp(16rem, 30vw, 26rem);
+  .hero__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    max-width: calc(100% - var(--hero-art-w) - 3rem);
+    min-height: calc(var(--hero-art-w) * 6 / 5);
   }
 
   .hero__title {
-    font-size: var(--fs-hero);
+    font-size: clamp(3rem, 6.6vw, 8rem);
   }
 
   .hero__foot {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 3rem;
-    padding-left: clamp(0rem, 6vw, 7rem);
-  }
-
-  .hero__ctas {
-    flex-direction: column;
-    align-items: flex-end;
+    gap: 1.5rem;
   }
 }
 
@@ -375,6 +570,32 @@
   background-image: radial-gradient(rgba(255, 255, 255, 0.2) 1px, transparent 1.4px);
   background-size: 26px 26px;
   color: var(--c-white);
+}
+
+/* Monochrome city photo under the line art; dots and shade sit on top. */
+.visual-card__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.12) brightness(0.85);
+  opacity: 0.62;
+}
+
+.visual-card--photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.2) 1px, transparent 1.4px) 0 0 / 26px 26px,
+    linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.12) 38%, rgba(0, 0, 0, 0.88) 100%);
+  pointer-events: none;
+}
+
+.visual-card--photo > :not(.visual-card__photo) {
+  position: relative;
+  z-index: 1;
 }
 
 .visual-card__label {

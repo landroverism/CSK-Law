@@ -17,7 +17,18 @@ export default function About() {
 
         <div className="about__grid">
           <Reveal className="about__visual" delay={80}>
-            <div className="visual-card visual-card--dark">
+            <div className="visual-card visual-card--dark visual-card--photo">
+              {/* Nairobi CBD skyline — photo by Jay Omari on Unsplash (Unsplash License):
+                  https://unsplash.com/photos/nairobi-skyline-with-modern-glass-skyscrapers-gi7vWlzNGOc */}
+              <img
+                className="visual-card__photo"
+                src="/photos/web/nairobi-skyline.webp"
+                alt=""
+                width="900"
+                height="1125"
+                loading="lazy"
+                decoding="async"
+              />
               <span className="visual-card__label micro">Est. {FIRM.founded}</span>
               <ColonnadeIllustration className="visual-card__art" />
               <span className="visual-card__caption">
